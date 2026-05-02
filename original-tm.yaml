@@ -1,0 +1,254 @@
+#========MEDZERA========
+#nieco k zaciatoku
+# '.-' oznacujem ako ':='
+# pred vstupom je kodovacia tabulka, jednotlive zapisi su odelene '|'
+#
+# Vseobecny princip mojho TS:
+# stoj precita prvy znak (. alebo -), potom v kodovacej tabulke oznaci zhoduhuci sa znak v kazdom zazname
+# Potom cita dalsi znak a to sa opakuje pokial nenarazi na & alebo /
+# V tom pripade prejde dekodovaciu tabulku este raz a najde prvy zaznam ktory je celi oznaceny
+# a ma >. V pripade toho ze zaznam ma < znamena to bud ze znak je dlhsi alebo sa nezhoduju
+# Po uspesnom dekodovani sa zapise znak za > na koniec pasky, inak sa zapise ~, co ma znamenat nerozpoznany znak
+# 
+# ak je za / aste druhe / zapise sa medzera 
+# ak sa dostaneme na koniec vstupu zapise sa $
+#
+# pocitanie bodiek a ciarok, sa deje na konci ked ovpravujeme vstup tak aby to nebolo destruktivne
+# vzdy ide na zaciatok vstupu alebo prvej najdenej . alebo -, potom podla znaku napravo zapise/vymaze znak na koniec
+# ak cestou naspat narazi na \ tak ho zmeni na / a pokracuje na zapis/mazani
+#
+# uplne na koci ak nic neni za poslednym $ tak zapise .-
+# inak zanecha prvu . alebo - a ostatne prepise na 1, a este prida 1 na koniec
+# tak jednoducho dostaneme pocet navyze 
+#
+#
+# neviem ake vsetky znaky by sa beli dat dekodovat kedze v zadani je 'latinska abeceda' ale potom je tam priklad s @
+# tak som tam dal A-Z a 0-9 a @
+# keby trebalo da sa pridat aj viac (okrem $ & % kedze to stroj neumozuje)
+# nechcel som tam davat zbytocne viac znakov kedze uz teraz dost dlho trva kym stroj zbehne
+#
+# snad som to dobre pochopil a dufam ze aj Vy mojmu rieseniu :D
+
+table:
+  #prejde na zaciatok vstupu, preskoci kodovaciu tabulku
+  GO_INPUT:
+    [.,'-',':',=,'>','|',ALPHABET]: {R: GO_INPUT}
+    '&': {R: READ_INPUT_CHAR}
+  
+  #precita prvy neoznaceny charakter, zapamata si ho v stave a ide na zaciatok
+  #ked narazi na / tak zacne dekodovat
+  #po dekodovani znaku overi ci tam neni medzera
+  READ_INPUT_CHAR:
+    .: {write: ':', L: GO_START_.}
+    -: {write: =, L: GO_START_-}
+    [':',=]: R
+    /: {write: \, L: GO_START_CHECK}
+    '\': {R: CHECK_FOR_SPACE}
+    #- ak je na konci napise overy znak, potom ked sa vrati napise $
+    '$': {write: '%', L: GO_START_CHECK}
+    '%': {write: '$', R: WRITE_DOLLAR}
+
+
+  #========MEDZERA========
+  #po dekovani slova je este jedno / tak to znamena medzeru, tak ju napise na koniec
+  #inak sa sprava ako READ_INPUT_CHAR
+  CHECK_FOR_SPACE:
+    .: {write: ':', L: GO_START_.}
+    -: {write: =, L: GO_START_-}
+    [':',=]: {R: READ_INPUT_CHAR}
+    /: {write: \, L: WRITE_SPACE}
+    '\': {R: READ_INPUT_CHAR}
+    '$': {R: WRITE_DOLLAR}
+
+  #zapise medzeru uplny koniec
+  #preskoci vstko okrem blanku
+  WRITE_SPACE:
+    [.,'-',':',=,'>','|',$,'&',/,\,'_',ALPHABET]: R
+    ' ': {write: '_', L: GO_START_FIX_CODIND_TABLE}
+    
+
+  #========CIARKA========
+  #stavom si stroj 'zapamata' co vlastne videl
+  # stavy kde sa v nazve lisi iba . alebo - su takmer identicke
+
+  #ide na uplny zaciatok, potom zacne oznacovat v kod tabulke
+  GO_START_-:
+    [.,'-',':',=,'>','<','&','|','\',ALPHABET]: {L: GO_START_-}
+    ' ': {R: SELECT_-}
+  
+  #ma za ulohu oznacit prvy neoznaceny znak, ak to je CIARKA
+  #ZNAK SEDI: oznaci ide na dalsi zaznam, predje do stavy ktory ho presune na zalsi zaznam
+  #ZNAK NESEDI: neoznaci znak predje do stavu ktory ho nastavi na zly
+  #overuje ci uz je na konci tym ze pozera &
+  SELECT_-:
+    -: {write: =, R: MOVE_NEXT_ENTRY_-}
+    [=,':']: {R: SELECT_-}
+    '<': {R: MOVE_NEXT_ENTRY_-}
+    '.': {R: WRONG_NEXT_ENTRY_-}
+    '>':  {write: '<', R: WRONG_NEXT_ENTRY_-}
+    '&': {R: READ_INPUT_CHAR}
+  
+  #ZNAK NESEDI: oznaci zazanm za zly tyz ze zmeni > na < a presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  WRONG_NEXT_ENTRY_-:
+    [.,'-',':',=,'<',ALPHABET]: R
+    '>': {write: '<', R: MOVE_NEXT_ENTRY_-}
+    '|': {R: SELECT_-}
+  
+  #ZNAK SEDI: presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  MOVE_NEXT_ENTRY_-:
+    [.,'-',':',=,ALPHABET,'>','<']: R
+    '|': {R: SELECT_-}
+
+
+  #========BODKA========
+  #stavom si stroj 'zapamata' co vlastne videl
+  # stavy kde sa v nazve lisi iba . alebo - su takmer identicke
+
+  #ide na uplny zaciatok, potom zacne oznacovat v kod tabulke
+  GO_START_.:
+    [.,'-',':',=,'>','<','&','|','\',ALPHABET]: {L: GO_START_.}
+    ' ': {R: SELECT_.}
+  
+
+  #ma za ulohu oznacit prvy neoznaceny znak, ak to je BODKA
+  #ZNAK SEDI: oznaci ide na dalsi zaznam, predje do stavy ktory ho presune na zalsi zaznam
+  #ZNAK NESEDI: neoznaci znak predje do stavu ktory ho nastavi na zly
+  #overuje ci uz je na konci tym ze pozera &
+  SELECT_.:
+    .: {write: ':', R: MOVE_NEXT_ENTRY_.}
+    [=,':']: {R: SELECT_.}
+    '<': {R: MOVE_NEXT_ENTRY_-}
+    '-': {R: WRONG_NEXT_ENTRY_.}
+    '>':  {write: '<', R: WRONG_NEXT_ENTRY_.}
+    '&': {R: READ_INPUT_CHAR}
+  
+  
+  #ZNAK NESEDI: oznaci zazanm za zly tyz ze zmeni > na < a presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  WRONG_NEXT_ENTRY_.:
+    [.,'-',':',=,'<',ALPHABET]: R
+    '>': {write: '<', R: MOVE_NEXT_ENTRY_.}
+    '|': {R: SELECT_.}
+  
+  #ZNAK SEDI: presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  MOVE_NEXT_ENTRY_.:
+    [.,'-',':',=,'>','<',ALPHABET]: R
+    '|': {R: SELECT_.}
+
+
+  #========OVEROVANIE ZNAKU========
+  #po tom ako precitame / tak sa stroj dostane do skupiny tycto stavov
+
+  #ide na uplny zaciatok
+  GO_START_CHECK:
+    [.,'-',':',=,'>','<','&','|','\',ALPHABET]: L
+    ' ': {R: VERIFY_ENTRY}
+  #overuje ci dany zaznam je cely oznaceny a ci ma aj >, ak sa tak stane znamena to ze sme uspesne dekodovali znak a mozme ho napisat na koniec
+  #ak niekde nastala nezhoda, skaceme na druhy zaznam
+    #no a ak dojdeme na koniec kod. tabulky tak vieme ze sme znak nevedeli rozpoznat, vtedy tam napiseme: ~
+  VERIFY_ENTRY:
+    [':',=]: R
+    ['<','.','-']: {R: VERIFY_GO_NEXT_ENTRY}
+    '>': {R: WORD_DECODED}
+    '&': {R: RIP_CANNOT_DECODE}
+  
+  # toto na presunie na dlsi zaznam
+  VERIFY_GO_NEXT_ENTRY:
+    ['<','.','-','>',ALPHABET]: R
+    '|': {R: VERIFY_ENTRY}
+    
+  # podobne WRTIE_ stavom len vypise: ~
+  RIP_CANNOT_DECODE:
+    [.,'-',':',=,'|',$,'&',/,\,ALPHABET]: R
+    ' ': {write: '~', L: GO_START_FIX_CODIND_TABLE}
+
+    
+
+  #========KONIEC ZAPISU SLOVA========
+  #ak dojeme na koniec vstup
+  WRITE_DOLLAR:
+    [.,'-',':',=,'>','|',$,'&',/,\,'_',ALPHABET]: R #ALL: R
+    ' ': {write: '$', L: FIX_GO_START_INPUT}
+
+
+  #========POCITANIE BODIEK A CIAROK========
+  #presunie hlavu pred posledny $ (ten za dekodovanym slovom)
+  FIX_GO_BEFORE_$:
+    ['.','-','1']: L
+    '$': {L: FIX_GO_START_INPUT}
+  
+  #ide na zaciatok vstupu, prvu najdenu . alebo -
+  FIX_GO_START_INPUT:
+    [':','=','$','\','_',ALPHABET]: L
+    ['&','.','-','/']: {R: FIX_DETECT}
+    
+  #po posune doprava zisti . alebo - a zapise ju na koniec
+  #vrati \ na /
+  #ak najde koniec ($) tak ide prepisovat
+  FIX_DETECT:
+    ':': {write: '.', R: COUNT_GO_.}
+    '=': {write: '-', R: COUNT_GO_-}
+    '\': {write: '/', R}
+    '$': {R: CHECK_COUNT}
+  
+  #zapise -
+  #vrati sa na zaciatok (cysklus)
+  COUNT_GO_-:
+    # ALL okrem . -
+    [':',=,'>','|',$,'&',/,\,'_',ALPHABET]: R
+    '-': R
+    '.': {R: GO_END_REMOVE_LAST}
+    ' ': {write: '-', L: FIX_GO_BEFORE_$}
+
+  #zapise .
+  #vrati sa na zaciatok (cysklus)
+  COUNT_GO_.:
+    # ALL okrem . -
+    [':',=,'>','|',$,'&',/,\,'_',ALPHABET]: R
+    '-': {R: GO_END_REMOVE_LAST}
+    '.': R
+    ' ': {write: '.', L: FIX_GO_BEFORE_$}
+
+  #ide na koniec aby vymazal poslendy
+  GO_END_REMOVE_LAST:
+    ['-','.',':',=,'>','|',$,'&',/,\,'_',ALPHABET]: R
+    ' ': {L: REMOVE_LAST}
+  #vymaze posleny
+  REMOVE_LAST:
+    ['.','-']: {write: ' ', L: FIX_GO_BEFORE_$}
+
+  #na konci vieme klolko je . alebo - cize staci napisat iba znak a tolko isto jendotiek
+  #ak ale na koci niv neni, znamena to ze . a - je tolko isto, v tom pripade stroj vypise '.-'
+  CHECK_COUNT:
+    ['$','_',ALPHABET]: R
+    '.': {R: REWRITE_1}
+    '-': {R: REWRITE_1}
+    ' ': {write: '.', R: WRITE_-}
+
+    #vypise tu - ak tam nic neni a HOTOVO :3
+  WRITE_-:
+    ' ': {write: '-', R: HALT}
+
+
+  #prepise . alebo - na 1, a prida jednu na koniec a HOTOVO :3
+  REWRITE_1:
+    ['.','-']: {write: '1', R}
+    ' ': {write: '1', R: HALT}
+
+  #========POCITANIE BODIEK A CIAROK========
+  #tato cast sa vykonana po kazdeom docitany znamku (celeho znaku, nemislim . alebo - na vstupe)
+
+  #ide na up[lny zaciatok]
+  GO_START_FIX_CODIND_TABLE:
+    [.,'-',':',=,'>','<','|',$,'&',/,\,'_','%',ALPHABET]: L
+    ' ': {R: FIX_CODIND_TABLE}
+
+  #kazdy mozny znak ktory mohol byt zmennei vrati do povodneho stavu
+  #az po zaciatok vstupu uzivatela
+  FIX_CODIND_TABLE:
+    '&': {R: READ_INPUT_CHAR}
+    ':': {write: '.', R}
+    '=': {write: '-', R}
+    '<': {write: '>', R}
+    ['.','-','>','|',ALPHABET]: R
+
+  HALT:

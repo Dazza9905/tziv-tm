@@ -1,0 +1,445 @@
+blank: ' '
+start state: GO_INPUT
+input: '.->A|-...>B|-.-.>C|-..>D|.>E|..-.>F|--.>G|....>H|..>I|.--->J|-.->K|.-..>L|-->M|-.>N|--->O|.--.>P|--.->Q|.-.>R|...>S|->T|..->U|...->V|.-->W|-..->X|-.-->Y|--..>Z|----->0|.---->1|..--->2|...-->3|....->4|.....>5|-....>6|--...>7|---..>8|----.>9|.--.-.>'@'|&.-/-.../-.-./-.././..-./--./..../../.---/-.-/.-../--/-./---/.--./--.-/.-./.../-/..-/...-/.--/-..-/-.--/--../-----/.----/..---/...--/....-/...../-..../--.../---../----./.--.-./$'
+
+#========MEDZERA========
+#nieco k zaciatoku
+# '.-' oznacujem ako ':='
+# pred vstupom je kodovacia tabulka, jednotlive zapisi su odelene '|'
+#
+# Vseobecny princip mojho TS:
+# stoj precita prvy znak (. alebo -), potom v kodovacej tabulke oznaci zhoduhuci sa znak v kazdom zazname
+# Potom cita dalsi znak a to sa opakuje pokial nenarazi na & alebo /
+# V tom pripade prejde dekodovaciu tabulku este raz a najde prvy zaznam ktory je celi oznaceny
+# a ma >. V pripade toho ze zaznam ma < znamena to bud ze znak je dlhsi alebo sa nezhoduju
+# Po uspesnom dekodovani sa zapise znak za > na koniec pasky, inak sa zapise ~, co ma znamenat nerozpoznany znak
+# 
+# ak je za / aste druhe / zapise sa medzera 
+# ak sa dostaneme na koniec vstupu zapise sa $
+#
+# pocitanie bodiek a ciarok, sa deje na konci ked ovpravujeme vstup tak aby to nebolo destruktivne
+# vzdy ide na zaciatok vstupu alebo prvej najdenej . alebo -, potom podla znaku napravo zapise/vymaze znak na koniec
+# ak cestou naspat narazi na \ tak ho zmeni na / a pokracuje na zapis/mazani
+#
+# uplne na koci ak nic neni za poslednym $ tak zapise .-
+# inak zanecha prvu . alebo - a ostatne prepise na 1, a este prida 1 na koniec
+# tak jednoducho dostaneme pocet navyze 
+#
+#
+# neviem ake vsetky znaky by sa beli dat dekodovat kedze v zadani je 'latinska abeceda' ale potom je tam priklad s @
+# tak som tam dal A-Z a 0-9 a @
+# keby trebalo da sa pridat aj viac (okrem $ & % kedze to stroj neumozuje)
+# nechcel som tam davat zbytocne viac znakov kedze uz teraz dost dlho trva kym stroj zbehne
+#
+# snad som to dobre pochopil a dufam ze aj Vy mojmu rieseniu :D
+
+table:
+  #prejde na zaciatok vstupu, preskoci kodovaciu tabulku
+  GO_INPUT:
+    [.,'-',':',=,'>','|',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: {R: GO_INPUT}
+    '&': {R: READ_INPUT_CHAR}
+  
+  #precita prvy neoznaceny charakter, zapamata si ho v stave a ide na zaciatok
+  #ked narazi na / tak zacne dekodovat
+  #po dekodovani znaku overi ci tam neni medzera
+  READ_INPUT_CHAR:
+    .: {write: ':', L: GO_START_.}
+    -: {write: =, L: GO_START_-}
+    [':',=]: R
+    /: {write: \, L: GO_START_CHECK}
+    '\': {R: CHECK_FOR_SPACE}
+    #- ak je na konci napise overy znak, potom ked sa vrati napise $
+    '$': {write: '%', L: GO_START_CHECK}
+    '%': {write: '$', R: WRITE_DOLLAR}
+
+
+  #========MEDZERA========
+  #po dekovani slova je este jedno / tak to znamena medzeru, tak ju napise na koniec
+  #inak sa sprava ako READ_INPUT_CHAR
+  CHECK_FOR_SPACE:
+    .: {write: ':', L: GO_START_.}
+    -: {write: =, L: GO_START_-}
+    [':',=]: {R: READ_INPUT_CHAR}
+    /: {write: \, L: WRITE_SPACE}
+    '\': {R: READ_INPUT_CHAR}
+    '$': {R: WRITE_DOLLAR}
+
+  #zapise medzeru uplny koniec
+  #preskoci vstko okrem blanku
+  WRITE_SPACE:
+    [.,'-',':',=,'>','|',$,'&',/,\,'_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: '_', L: GO_START_FIX_CODIND_TABLE}
+    
+
+  #========CIARKA========
+  #stavom si stroj 'zapamata' co vlastne videl
+  # stavy kde sa v nazve lisi iba . alebo - su takmer identicke
+
+  #ide na uplny zaciatok, potom zacne oznacovat v kod tabulke
+  GO_START_-:
+    [.,'-',':',=,'>','<','&','|','\',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: {L: GO_START_-}
+    ' ': {R: SELECT_-}
+  
+  #ma za ulohu oznacit prvy neoznaceny znak, ak to je CIARKA
+  #ZNAK SEDI: oznaci ide na dalsi zaznam, predje do stavy ktory ho presune na zalsi zaznam
+  #ZNAK NESEDI: neoznaci znak predje do stavu ktory ho nastavi na zly
+  #overuje ci uz je na konci tym ze pozera &
+  SELECT_-:
+    -: {write: =, R: MOVE_NEXT_ENTRY_-}
+    [=,':']: {R: SELECT_-}
+    '<': {R: MOVE_NEXT_ENTRY_-}
+    '.': {R: WRONG_NEXT_ENTRY_-}
+    '>':  {write: '<', R: WRONG_NEXT_ENTRY_-}
+    '&': {R: READ_INPUT_CHAR}
+  
+  #ZNAK NESEDI: oznaci zazanm za zly tyz ze zmeni > na < a presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  WRONG_NEXT_ENTRY_-:
+    [.,'-',':',=,'<',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '>': {write: '<', R: MOVE_NEXT_ENTRY_-}
+    '|': {R: SELECT_-}
+  
+  #ZNAK SEDI: presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  MOVE_NEXT_ENTRY_-:
+    [.,'-',':',=,A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@','>','<']: R
+    '|': {R: SELECT_-}
+
+
+  #========BODKA========
+  #stavom si stroj 'zapamata' co vlastne videl
+  # stavy kde sa v nazve lisi iba . alebo - su takmer identicke
+
+  #ide na uplny zaciatok, potom zacne oznacovat v kod tabulke
+  GO_START_.:
+    [.,'-',':',=,'>','<','&','|','\',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: {L: GO_START_.}
+    ' ': {R: SELECT_.}
+  
+
+  #ma za ulohu oznacit prvy neoznaceny znak, ak to je BODKA
+  #ZNAK SEDI: oznaci ide na dalsi zaznam, predje do stavy ktory ho presune na zalsi zaznam
+  #ZNAK NESEDI: neoznaci znak predje do stavu ktory ho nastavi na zly
+  #overuje ci uz je na konci tym ze pozera &
+  SELECT_.:
+    .: {write: ':', R: MOVE_NEXT_ENTRY_.}
+    [=,':']: {R: SELECT_.}
+    '<': {R: MOVE_NEXT_ENTRY_-}
+    '-': {R: WRONG_NEXT_ENTRY_.}
+    '>':  {write: '<', R: WRONG_NEXT_ENTRY_.}
+    '&': {R: READ_INPUT_CHAR}
+  
+  
+  #ZNAK NESEDI: oznaci zazanm za zly tyz ze zmeni > na < a presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  WRONG_NEXT_ENTRY_.:
+    [.,'-',':',=,'<',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '>': {write: '<', R: MOVE_NEXT_ENTRY_.}
+    '|': {R: SELECT_.}
+  
+  #ZNAK SEDI: presune hlavu na dalsi stav, vrati sa do rezimu oznacovania
+  MOVE_NEXT_ENTRY_.:
+    [.,'-',':',=,'>','<',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '|': {R: SELECT_.}
+
+
+  #========OVEROVANIE ZNAKU========
+  #po tom ako precitame / tak sa stroj dostane do skupiny tycto stavov
+
+  #ide na uplny zaciatok
+  GO_START_CHECK:
+    [.,'-',':',=,'>','<','&','|','\',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: L
+    ' ': {R: VERIFY_ENTRY}
+  #overuje ci dany zaznam je cely oznaceny a ci ma aj >, ak sa tak stane znamena to ze sme uspesne dekodovali znak a mozme ho napisat na koniec
+  #ak niekde nastala nezhoda, skaceme na druhy zaznam
+    #no a ak dojdeme na koniec kod. tabulky tak vieme ze sme znak nevedeli rozpoznat, vtedy tam napiseme: ~
+  VERIFY_ENTRY:
+    [':',=]: R
+    ['<','.','-']: {R: VERIFY_GO_NEXT_ENTRY}
+    '>': {R: WORD_DECODED}
+    '&': {R: RIP_CANNOT_DECODE}
+  
+  # toto na presunie na dlsi zaznam
+  VERIFY_GO_NEXT_ENTRY:
+    ['<','.','-','>',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '|': {R: VERIFY_ENTRY}
+    
+  # podobne WRTIE_ stavom len vypise: ~
+  RIP_CANNOT_DECODE:
+    [.,'-',':',=,'|',$,'&',/,\,A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: '~', L: GO_START_FIX_CODIND_TABLE}
+
+    
+
+  #========KONIEC ZAPISU SLOVA========
+  #ak dojeme na koniec vstup
+  WRITE_DOLLAR:
+    [.,'-',':',=,'>','|',$,'&',/,\,'_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R #ALL: R
+    ' ': {write: '$', L: FIX_GO_START_INPUT}
+
+
+  #========POCITANIE BODIEK A CIAROK========
+  #presunie hlavu pred posledny $ (ten za dekodovanym slovom)
+  FIX_GO_BEFORE_$:
+    ['.','-','1']: L
+    '$': {L: FIX_GO_START_INPUT}
+  
+  #ide na zaciatok vstupu, prvu najdenu . alebo -
+  FIX_GO_START_INPUT:
+    [':','=','$','\','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: L
+    ['&','.','-','/']: {R: FIX_DETECT}
+    
+  #po posune doprava zisti . alebo - a zapise ju na koniec
+  #vrati \ na /
+  #ak najde koniec ($) tak ide prepisovat
+  FIX_DETECT:
+    ':': {write: '.', R: COUNT_GO_.}
+    '=': {write: '-', R: COUNT_GO_-}
+    '\': {write: '/', R}
+    '$': {R: CHECK_COUNT}
+  
+  #zapise -
+  #vrati sa na zaciatok (cysklus)
+  COUNT_GO_-:
+    # ALL okrem . -
+    [':',=,'>','|',$,'&',/,\,'_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '-': R
+    '.': {R: GO_END_REMOVE_LAST}
+    ' ': {write: '-', L: FIX_GO_BEFORE_$}
+
+  #zapise .
+  #vrati sa na zaciatok (cysklus)
+  COUNT_GO_.:
+    # ALL okrem . -
+    [':',=,'>','|',$,'&',/,\,'_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '-': {R: GO_END_REMOVE_LAST}
+    '.': R
+    ' ': {write: '.', L: FIX_GO_BEFORE_$}
+
+  #ide na koniec aby vymazal poslendy
+  GO_END_REMOVE_LAST:
+    ['-','.',':',=,'>','|',$,'&',/,\,'_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {L: REMOVE_LAST}
+  #vymaze posleny
+  REMOVE_LAST:
+    ['.','-']: {write: ' ', L: FIX_GO_BEFORE_$}
+
+  #na konci vieme klolko je . alebo - cize staci napisat iba znak a tolko isto jendotiek
+  #ak ale na koci niv neni, znamena to ze . a - je tolko isto, v tom pripade stroj vypise '.-'
+  CHECK_COUNT:
+    ['$','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    '.': {R: REWRITE_1}
+    '-': {R: REWRITE_1}
+    ' ': {write: '.', R: WRITE_-}
+
+    #vypise tu - ak tam nic neni a HOTOVO :3
+  WRITE_-:
+    ' ': {write: '-', R: HALT}
+
+
+  #prepise . alebo - na 1, a prida jednu na koniec a HOTOVO :3
+  REWRITE_1:
+    ['.','-']: {write: '1', R}
+    ' ': {write: '1', R: HALT}
+
+  #========POCITANIE BODIEK A CIAROK========
+  #tato cast sa vykonana po kazdeom docitany znamku (celeho znaku, nemislim . alebo - na vstupe)
+
+  #ide na up[lny zaciatok]
+  GO_START_FIX_CODIND_TABLE:
+    [.,'-',':',=,'>','<','|',$,'&',/,\,'_','%',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: L
+    ' ': {R: FIX_CODIND_TABLE}
+
+  #kazdy mozny znak ktory mohol byt zmennei vrati do povodneho stavu
+  #az po zaciatok vstupu uzivatela
+  FIX_CODIND_TABLE:
+    '&': {R: READ_INPUT_CHAR}
+    ':': {write: '.', R}
+    '=': {write: '-', R}
+    '<': {write: '>', R}
+    ['.','-','>','|',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+
+  HALT:
+
+  WORD_DECODED:
+    A: {R: WRITE_A}
+    B: {R: WRITE_B}
+    C: {R: WRITE_C}
+    D: {R: WRITE_D}
+    E: {R: WRITE_E}
+    F: {R: WRITE_F}
+    G: {R: WRITE_G}
+    H: {R: WRITE_H}
+    I: {R: WRITE_I}
+    J: {R: WRITE_J}
+    K: {R: WRITE_K}
+    L: {R: WRITE_L}
+    M: {R: WRITE_M}
+    N: {R: WRITE_N}
+    O: {R: WRITE_O}
+    P: {R: WRITE_P}
+    Q: {R: WRITE_Q}
+    R: {R: WRITE_R}
+    S: {R: WRITE_S}
+    T: {R: WRITE_T}
+    U: {R: WRITE_U}
+    V: {R: WRITE_V}
+    W: {R: WRITE_W}
+    X: {R: WRITE_X}
+    Y: {R: WRITE_Y}
+    Z: {R: WRITE_Z}
+    0: {R: WRITE_0}
+    1: {R: WRITE_1}
+    2: {R: WRITE_2}
+    3: {R: WRITE_3}
+    4: {R: WRITE_4}
+    5: {R: WRITE_5}
+    6: {R: WRITE_6}
+    7: {R: WRITE_7}
+    8: {R: WRITE_8}
+    9: {R: WRITE_9}
+    '@': {R: WRITE_'@'}
+
+  WRITE_A:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: A, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_B:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: B, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_C:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: C, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_D:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: D, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_E:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: E, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_F:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: F, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_G:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: G, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_H:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: H, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_I:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: I, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_J:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: J, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_K:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: K, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_L:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: L, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_M:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: M, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_N:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: N, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_O:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: O, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_P:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: P, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_Q:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: Q, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_R:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: R, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_S:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: S, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_T:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: T, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_U:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: U, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_V:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: V, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_W:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: W, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_X:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: X, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_Y:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: Y, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_Z:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: Z, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_0:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 0, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_1:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 1, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_2:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 2, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_3:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 3, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_4:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 4, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_5:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 5, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_6:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 6, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_7:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 7, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_8:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 8, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_9:
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: 9, L: GO_START_FIX_CODIND_TABLE}
+
+  WRITE_'@':
+    ['.','-',':','=','>','<','|',$,'&','/','\','%','_',A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,0,1,2,3,4,5,6,7,8,9,'@']: R
+    ' ': {write: '@', L: GO_START_FIX_CODIND_TABLE}
